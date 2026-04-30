@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Robô vs Mísseis</title>
+  <style>
+    body {
+      margin: 0;
+      background: black;
+      overflow: hidden;
+      font-family: Arial;
+      color: white;
+      text-align: center;
+    }
+    canvas {
+      display: none;
+    }
+    .screen {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+    }
+    #score {
+      position: absolute;
+      top: 10px;
+      left: 20px;
+      font-size: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<div id="startScreen" class="screen">
+  <h1>🤖 Robô vs Mísseis</h1>
+  <button onclick="startGame()">Iniciar</button>
+</div>
+
+<div id="gameOverScreen" class="screen" style="display:none;">
+  <h1>💀 Game Over</h1>
+  <p id="finalScore"></p>
+  <button onclick="restartGame()">Jogar novamente</button>
+</div>
+
+<div id="score">Pontos: 0</div>
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const startScreen = document.getElementById("startScreen");
+const gameOverScreen = document.getElementById("gameOverScreen");
+const scoreDisplay = document.getElementById("score");
+const finalScore = document.getElementById("finalScore");
+
+let running = false;
+
+let player, enemies, keys;
+let score, startTime;
+let difficultyMultiplier;
+
+// teclado
+document.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+document.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+function startGame() {
+  startScreen.style.display = "none";
+  gameOverScreen.style.display = "none";
+  canvas.style.display = "block";
+
+  player = { x: 100, y: 100, size: 40, speed: 5 };
+  enemies = [];
+  keys = {};
+
+  score = 0;
+  startTime = Date.now();
+  difficultyMultiplier = 1;
+
+  running = true;
+}
+
+function restartGame() {
+  startGame();
+}
+
+function spawnEnemy() {
+  enemies.push({
+    x: Math.random() * canvas.width,
+    y: -40,
+    size: 40,
+    speed: 3 + Math.random() * 3
+  });
+}
+
+function collision(a, b) {
+  return a.x < b.x + b.size &&
+         a.x + a.size > b.x &&
+         a.y < b.y + b.size &&
+         a.y + a.size > b.y;
+}
+
+function update() {
+  if (!running) return;
+
+  // tempo e pontuação
+  let elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+  score = elapsedSeconds;
+  scoreDisplay.innerText = "Pontos: " + score;
+
+  // dificuldade (máx 1.5 = +50%)
+  let difficultySteps = Math.floor(elapsedSeconds / 30);
+  difficultyMultiplier = Math.min(1 + difficultySteps * 0.05, 1.5);
+
+  // movimento WASD
+  if (keys["w"]) player.y -= player.speed;
+  if (keys["s"]) player.y += player.speed;
+  if (keys["a"]) player.x -= player.speed;
+  if (keys["d"]) player.x += player.speed;
+
+  player.x = Math.max(0, Math.min(canvas.width - player.size, player.x));
+  player.y = Math.max(0, Math.min(canvas.height - player.size, player.y));
+
+  // inimigos
+  enemies.forEach(e => {
+    e.y += e.speed;
+
+    if (collision(player, e)) {
+      running = false;
+      canvas.style.display = "none";
+      gameOverScreen.style.display = "flex";
+      finalScore.innerText = "Pontuação: " + score;
+    }
+  });
+
+  enemies = enemies.filter(e => e.y < canvas.height);
+
+  // spawn com dificuldade
+  if (Math.random() < 0.03 * difficultyMultiplier) {
+    spawnEnemy();
+  }
+}
+
+function drawRobot(x, y, size) {
+  ctx.fillStyle = "lime";
+  ctx.fillRect(x, y, size, size);
+
+  ctx.fillStyle = "black";
+  ctx.fillRect(x + 8, y + 10, 8, 8);
+  ctx.fillRect(x + 24, y + 10, 8, 8);
+  ctx.fillRect(x + 10, y + 25, 20, 5);
+}
+
+function drawMissile(x, y, size) {
+  ctx.fillStyle = "red";
+  ctx.fillRect(x + size/3, y, size/3, size);
+
+  ctx.beginPath();
+  ctx.moveTo(x + size/2, y - 10);
+  ctx.lineTo(x + size/3, y);
+  ctx.lineTo(x + 2*size/3, y);
+  ctx.fill();
+
+  ctx.fillStyle = "orange";
+  ctx.fillRect(x + size/3, y + size, size/3, 10);
+}
+
+function draw() {
+  if (!running) return;
+
+  ctx.fillStyle = "black";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  drawRobot(player.x, player.y, player.size);
+
+  enemies.forEach(e => {
+    drawMissile(e.x, e.y, e.size);
+  });
+}
+
+function gameLoop() {
+  update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+
+</body>
+</html>
